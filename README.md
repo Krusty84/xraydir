@@ -16,6 +16,8 @@ The generated document has three parts:
 **Directory Tree** gives the tree.\
 **Summary** gives the number of directories and files that are shown, and the maximum depth. For a GitHub repository, the Source part also gives the ref.
 
+<img width="748" height="574" alt="image" src="https://github.com/user-attachments/assets/f17d581b-aeb7-44c8-9bba-cd58c000ee42" />
+
 ## Features
 
 - Scans a local directory or a GitHub repository and writes one Markdown document.
@@ -97,7 +99,7 @@ Scanning project...
 
 - Press Enter to accept the default.
 - Type a non-negative integer. An invalid answer is asked again.
-- Press Ctrl+C or Ctrl+D to cancel. The exit code is 130.
+- Press Ctrl+C or Ctrl+D to cancel.
 
 `xraydir` does not prompt with `--no-interactive`, with a given `--depth`, or without a terminal. Then the depth is 3.
 
