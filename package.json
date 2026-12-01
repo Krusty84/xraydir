@@ -1,0 +1,52 @@
+{
+  "name": "xraydir",
+  "version": "1.0.0",
+  "description": "Generate a Markdown directory tree from a local project or a GitHub repository.",
+  "author": {
+    "name": "Alexey Sedoykin",
+    "url": "https://www.sedoykin.com/"
+  },  
+  "homepage": "https://github.com/Krusty84/xraydir#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Krusty84/xraydir.git"
+  },
+  "keywords": [
+    "directory-tree",
+    "markdown",
+    "documentation",
+    "structure",
+    "github",
+    "folder",
+    "folder-tree",
+    "md",
+    "prompt",
+    "prompt-preparing"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "xraydir": "./dist/xraydir.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/xraydir.js', 0o755)\"",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test .test-build/tests/*.test.js"
+  },
+  "dependencies": {
+    "ignore": "^7.0.17"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}
