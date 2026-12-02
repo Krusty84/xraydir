@@ -1,4 +1,4 @@
 node_modules/
 dist/
 .test-build/
-xraydir.md
+*_structure_tree.md

@@ -4,34 +4,22 @@ Generate a Markdown directory tree from a local project or a GitHub repository.
 
 ## What Is This?
 
-`xraydir` is a CLI tool. It writes the structure of a project into one Markdown document: a tree of directory and file names, and a summary.
+`xraydir` is a CLI tool. It writes the structure of a project into one Markdown document: a tree of directory and file names in a code block.
 
 `xraydir` reads **names and paths only**. It never opens, downloads, or prints file contents. Locally, it opens only `.gitignore`, and only as filter rules.
 
 The source is a local directory or a public GitHub repository. `xraydir` does not clone a repository.
-
-The generated document has three parts:  
-
-**Source** gives the project name and its type.\
-**Directory Tree** gives the tree.\
-**Summary** gives the number of directories and files that are shown, and the maximum depth. For a GitHub repository, the Source part also gives the ref.
 
 <img width="748" height="574" alt="image" src="https://github.com/user-attachments/assets/f17d581b-aeb7-44c8-9bba-cd58c000ee42" />
 
 ## Features
 
 - Scans a local directory or a GitHub repository and writes one Markdown document.
-- Reads file and directory names only.
-- Limits the tree depth. A directory at the limit shows `(N more)` instead of its children.
-- Asks for the depth in a terminal. `--depth` or `--no-interactive` skips the question.
+- Limits the tree depth.
 - Obeys `.gitignore` files, including nested files and `!` rules.
-- Excludes `.git/`, `node_modules/`, `dist/`, `build/`, `coverage/`, `.next/`, `.cache/`, `__pycache__/`, and `.venv/` by default. Accepts more patterns with `--exclude`.
-- Sorts directories before files, by name, without regard to case. The output has no timestamp and is the same on every system.
-- Writes to a file or to stdout. `xraydir` replaces an existing file safely.
-- Skips symbolic links. Marks a directory it cannot read as `(not readable)` and continues.
-- Reads GitHub through the Git Trees API only.
+- Excludes `.git/` and generated folders such as `node_modules/` and `dist/` by default. Accepts more patterns with `--exclude`.
+- Writes to a Markdown file or to stdout.
 - Accepts a branch, a tag, or a commit SHA as `--ref`. Uses `GITHUB_TOKEN` for private repositories.
-- Shows a Git submodule as `name/ (submodule)` and does not inspect it.
 
 ## Who is it for?
 
@@ -44,7 +32,7 @@ For developers who:
 
 ## How to install
 
-For a published npm release, run the wizard from the target repository (folder) or any of its subdirectories:
+For a published npm release, run it in the target repository (folder) or any of its subdirectories:
 
 ```sh
 npx xraydir
@@ -68,7 +56,7 @@ xraydir ./my-project                     # local directory
 xraydir https://github.com/user/repo     # GitHub repository
 ```
 
-Without options, `xraydir` scans to depth 3 and writes `xraydir.md` into the current directory.
+Without options, `xraydir` asks nothing: it scans the current directory to depth 3 and writes `<folder>_structure_tree.md` into the current directory.
 
 ### Options
 
@@ -77,33 +65,24 @@ Without options, `xraydir` scans to depth 3 and writes `xraydir.md` into the cur
 | `[source]` | Local path or GitHub URL | `.` |
 | `--depth <n>` | Maximum tree depth. `0` is the root. | `3` |
 | `--exclude <glob>` | Exclude files or directories. Repeat the option to add patterns. | Default exclusions |
-| `--output <path>` | Output file. `-` writes to stdout. | `xraydir.md` |
+| `--output <path>` | Output file. `-` writes to stdout. | `<name>_structure_tree.md` |
 | `--ref <name>` | GitHub branch, tag, or commit | Default branch |
-| `--no-interactive` | Do not prompt | Off |
 | `--help` | Show help | |
 | `--version` | Show the version | |
 
-### Interactive mode
+### Output file name
 
-Without `--depth`, and in a terminal, `xraydir` asks for the depth:
+Without `--output`, the file is written into the current directory. Its name comes from the source:
 
-```text
-$ xraydir
-Project: ./my-project
-? Directory depth (default 3): 3
+| Source | File |
+|---|---|
+| Local folder `my-project` | `my-project_structure_tree.md` |
+| GitHub repository `user/repo`, default branch `main` | `repo_main_structure_tree.md` |
+| GitHub repository, `--ref feature/login` | `repo_feature_login_structure_tree.md` |
 
-Scanning project...
-✓ 4 directories, 6 files shown
-✓ Output: xraydir.md
-```
+Characters that a file name cannot hold, such as `/` in a branch name, become `_`.
 
-- Press Enter to accept the default.
-- Type a non-negative integer. An invalid answer is asked again.
-- Press Ctrl+C or Ctrl+D to cancel.
-
-`xraydir` does not prompt with `--no-interactive`, with a given `--depth`, or without a terminal. Then the depth is 3.
-
-Prompts and progress go to stderr. `--output -` gives clean Markdown on stdout.
+Progress goes to stderr. `--output -` gives clean Markdown on stdout.
 
 ### Depth and exclusions
 
@@ -142,14 +121,13 @@ A GitHub scan:
 - Accepts `https://github.com/<owner>/<repository>`, with or without `.git`.
 - Makes one request with `--ref` and two without it. The first request finds the default branch.
 - Lists the files that are committed at the ref.
+- Shows a Git submodule as `name/ (submodule)` and does not inspect it.
 
 ```sh
 xraydir https://github.com/user/repo
 xraydir https://github.com/user/repo.git --ref develop --depth 4
 xraydir https://github.com/user/repo --ref v1.2.3 --output repo.md
 ```
-
-Without a token, GitHub allows 60 requests per hour. `GITHUB_TOKEN` gives access to private repositories and a higher rate limit.
 
 
 

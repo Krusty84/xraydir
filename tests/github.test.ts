@@ -53,11 +53,10 @@ const DEFAULT_BRANCH = { [REPOSITORY]: { default_branch: 'main' }, [ROOT_RECURSI
 
 test('uses the default branch with two requests and builds the tree', async () => {
   const mock = mockApi(DEFAULT_BRANCH)
-  const { tree, block, lines } = await scanGithub({ fetch: mock.fetch })
+  const { tree, block } = await scanGithub({ fetch: mock.fetch })
   assert.deepEqual(mock.urls(), [REPOSITORY, ROOT_RECURSIVE])
   assert.deepEqual(tree.source, { kind: 'github', ref: 'main' })
   assert.deepEqual(block, ['o/r/', ...REPOSITORY_TREE])
-  assert.deepEqual(lines.slice(-4), ['- Directories shown: 5', '- Files shown: 5', '- Maximum depth: 3', ''])
 })
 
 test('an explicit ref needs one request, and the ref is escaped in the URL', async () => {

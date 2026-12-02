@@ -34,11 +34,6 @@ function sanitize(name: string): string {
   return name.replace(CONTROL, (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`)
 }
 
-/** Escapes the characters that start Markdown syntax inside running text. */
-export function escapeMarkdown(text: string): string {
-  return sanitize(text).replace(/[\\`*_[\]<>]/g, '\\$&')
-}
-
 function label(node: TreeNode): string {
   const name = sanitize(node.name)
   if (node.type === 'file') return name
@@ -61,29 +56,7 @@ export function renderTree(root: DirectoryNode): string {
   return lines.join('\n')
 }
 
+/** The tree in a fenced code block. */
 export function renderMarkdown(tree: ProjectTree): string {
-  const counts = countNodes(tree.root)
-  const ref = tree.source.kind === 'github' ? `\n- Ref: ${escapeMarkdown(tree.source.ref)}` : ''
-  const type = tree.source.kind === 'github' ? 'GitHub repository' : 'Local directory'
-  return [
-    '# Project Structure',
-    '',
-    '## Source',
-    '',
-    `- Project: ${escapeMarkdown(tree.root.name)}`,
-    `- Type: ${type}${ref}`,
-    '',
-    '## Directory Tree',
-    '',
-    '```text',
-    renderTree(tree.root),
-    '```',
-    '',
-    '## Summary',
-    '',
-    `- Directories shown: ${counts.directories}`,
-    `- Files shown: ${counts.files}`,
-    `- Maximum depth: ${tree.depth}`,
-    '',
-  ].join('\n')
+  return ['```text', renderTree(tree.root), '```', ''].join('\n')
 }

@@ -7,6 +7,7 @@ import { recursive } from './github-fixtures.js'
 const ROUTES: Record<string, unknown> = {
   '/repos/o/r': { default_branch: 'main' },
   '/repos/o/r/git/trees/main?recursive=1': recursive(0),
+  '/repos/o/r/git/trees/release%2F1.0?recursive=1': recursive(0),
 }
 
 globalThis.fetch = (async (input, init) => {

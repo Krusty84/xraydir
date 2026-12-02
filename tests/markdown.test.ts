@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { countNodes, escapeMarkdown, renderMarkdown, renderTree } from '../src/core/markdown.js'
+import { countNodes, renderMarkdown, renderTree } from '../src/core/markdown.js'
 import type { DirectoryNode, FileNode, ProjectTree, TreeNode } from '../src/core/types.js'
 
 const FENCE = '```'
@@ -25,15 +25,6 @@ const SPEC_EXAMPLE: ProjectTree = {
 }
 
 const SPEC_DOCUMENT = [
-  '# Project Structure',
-  '',
-  '## Source',
-  '',
-  '- Project: my-project',
-  '- Type: Local directory',
-  '',
-  '## Directory Tree',
-  '',
   `${FENCE}text`,
   'my-project/',
   '├── src/',
@@ -48,22 +39,21 @@ const SPEC_DOCUMENT = [
   '└── README.md',
   FENCE,
   '',
-  '## Summary',
-  '',
-  '- Directories shown: 4',
-  '- Files shown: 6',
-  '- Maximum depth: 3',
-  '',
 ].join('\n')
 
 test('renders the document from the specification', () => {
   assert.equal(renderMarkdown(SPEC_EXAMPLE), SPEC_DOCUMENT)
 })
 
-test('a GitHub source names its type and ref', () => {
-  const document = renderMarkdown({ ...SPEC_EXAMPLE, source: { kind: 'github', ref: 'develop' } })
-  assert.ok(document.includes('- Type: GitHub repository\n- Ref: develop\n'))
-  assert.ok(document.includes('- Project: my-project\n'))
+test('the document has no headings: one fenced tree and nothing else', () => {
+  const lines = renderMarkdown(SPEC_EXAMPLE).split('\n')
+  assert.deepEqual(lines.filter((line) => line.startsWith('#')), [])
+  assert.deepEqual(lines.filter((line) => line.startsWith(FENCE)), [`${FENCE}text`, FENCE])
+  for (const line of lines) assert.ok(line === '' || /^(```|[\w├└│ ])/.test(line), line)
+})
+
+test('the source does not change the document', () => {
+  assert.equal(renderMarkdown({ ...SPEC_EXAMPLE, source: { kind: 'github', ref: 'develop' } }), SPEC_DOCUMENT)
 })
 
 test('marks directories that have more entries than the depth allows', () => {
@@ -102,27 +92,10 @@ test('draws the connectors of nested and last entries', () => {
   )
 })
 
-test('the document is valid Markdown: three sections, one fenced tree, list items', () => {
-  const lines = renderMarkdown(SPEC_EXAMPLE).split('\n')
-  assert.deepEqual(
-    lines.filter((line) => line.startsWith('#')),
-    ['# Project Structure', '## Source', '## Directory Tree', '## Summary'],
-  )
-  assert.deepEqual(lines.filter((line) => line.startsWith(FENCE)), [`${FENCE}text`, FENCE])
-  for (const line of lines) assert.ok(line === '' || /^(#|- |```|[\w├└│ ])/.test(line), line)
-})
-
 test('the same tree always gives the same document, with no timestamp', () => {
   const first = renderMarkdown(SPEC_EXAMPLE)
   assert.equal(renderMarkdown(SPEC_EXAMPLE), first)
   assert.doesNotMatch(first, /\d{4}-\d{2}-\d{2}|\d{2}:\d{2}/)
-})
-
-test('escapes Markdown syntax in the source section only', () => {
-  assert.equal(escapeMarkdown('a_b*c`d[e]<f>\\g'), 'a\\_b\\*c\\`d\\[e\\]\\<f\\>\\\\g')
-  const document = renderMarkdown({ ...SPEC_EXAMPLE, root: dir('my_project', [file('a_b*c[d].md')]) })
-  assert.ok(document.includes('- Project: my\\_project\n'))
-  assert.ok(document.includes('\n└── a_b*c[d].md\n'))
 })
 
 test('a name cannot break out of the code block with a line break', () => {
@@ -133,8 +106,7 @@ test('a name cannot break out of the code block with a line break', () => {
   assert.deepEqual(document.filter((line) => line.startsWith(FENCE)), [`${FENCE}text`, FENCE])
 })
 
-test('an empty project renders a lone root and zero counts', () => {
+test('an empty project renders a lone root', () => {
   const document = renderMarkdown({ ...SPEC_EXAMPLE, root: dir('empty-project', []) })
-  assert.ok(document.includes(`${FENCE}text\nempty-project/\n${FENCE}`))
-  assert.ok(document.includes('- Directories shown: 0\n- Files shown: 0\n'))
+  assert.equal(document, `${FENCE}text\nempty-project/\n${FENCE}\n`)
 })

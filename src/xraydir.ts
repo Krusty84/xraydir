@@ -12,7 +12,6 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { DEFAULT_EXCLUDES } from './core/filters.js'
 import { countNodes, renderMarkdown } from './core/markdown.js'
-import { promptDepth } from './core/prompt.js'
 import { scan } from './core/scanner.js'
 import { UnreadableDirectoryError, type ProjectTree } from './core/types.js'
 import { createGitHubProvider } from './providers/github.js'
@@ -22,16 +21,13 @@ import { relativeInside } from './utils/paths.js'
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string }
 const DEFAULT_DEPTH = 3
-const DEFAULT_OUTPUT = 'xraydir.md'
-/** Exit code after Ctrl+C. */
-const EXIT_INTERRUPTED = 130
+const OUTPUT_SUFFIX = '_structure_tree.md'
 
 const OPTIONS = {
   depth: { type: 'string' },
   exclude: { type: 'string', multiple: true },
   output: { type: 'string' },
   ref: { type: 'string' },
-  'no-interactive': { type: 'boolean' },
   help: { type: 'boolean' },
   version: { type: 'boolean' },
 } as const
@@ -40,9 +36,8 @@ interface CliArgs {
   source: string
   depth?: number
   exclude: string[]
-  output: string
+  output?: string
   ref?: string
-  noInteractive: boolean
   help: boolean
   version: boolean
 }
@@ -72,9 +67,8 @@ function parseCliArgs(argv: string[]): CliArgs {
     source: positionals[0] ?? '.',
     depth,
     exclude: values.exclude ?? [],
-    output: values.output ?? DEFAULT_OUTPUT,
+    output: values.output,
     ref: values.ref || undefined,
-    noInteractive: values['no-interactive'] ?? false,
     help: values.help ?? false,
     version: values.version ?? false,
   }
@@ -94,6 +88,14 @@ function classify(source: string): Target {
     throw new CliError(`Unsupported URL: ${source}. Only https://github.com/<owner>/<repository> is supported. Use --ref to select a branch.`, 2)
   }
   return { kind: 'github', owner: match[1], repo: match[2] }
+}
+
+/** Characters a file name cannot hold on Windows, control characters, and the path separators. */
+const UNSAFE_IN_FILENAME = /[/\\:*?"<>|\u0000-\u001f]/g
+
+/** The default output file: the parts joined with `_`, each made safe for a file name. */
+function structureTreeName(...parts: string[]): string {
+  return `${parts.map((part) => part.replace(UNSAFE_IN_FILENAME, '_')).join('_')}${OUTPUT_SUFFIX}`
 }
 
 /** Writes through a temporary file in the same directory, so the output is never left half-written. */
@@ -123,9 +125,10 @@ Options:
   --depth <n>         Maximum tree depth. 0 is the root, 1 its direct children (default: ${DEFAULT_DEPTH})
   --exclude <glob>    Exclude files or directories. .gitignore syntax; repeatable.
                       Added to the default exclusions.
-  --output <path>     Markdown file to write, or "-" for stdout (default: ${DEFAULT_OUTPUT})
+  --output <path>     Markdown file to write, or "-" for stdout (default: <name>_structure_tree.md
+                      in the current directory. <name> is the root folder, or <repository>_<ref>
+                      for a GitHub repository)
   --ref <name>        GitHub branch, tag, or commit (default: the default branch)
-  --no-interactive    Do not prompt. Use the default depth.
   --help              Show this help
   --version           Show the version
 
@@ -155,41 +158,38 @@ async function main(argv: string[]): Promise<number> {
 
   // Progress goes to stderr, and only when someone can see it.
   const verbose = process.stderr.isTTY === true
-  const interactive = args.depth === undefined && !args.noInteractive && process.stdin.isTTY === true && verbose
-
-  let depth = args.depth ?? DEFAULT_DEPTH
+  const depth = args.depth ?? DEFAULT_DEPTH
   if (verbose) process.stderr.write(`Project: ${args.source}\n`)
-  if (interactive) {
-    const answer = await promptDepth(process.stdin, process.stderr, DEFAULT_DEPTH)
-    if (answer === null) return EXIT_INTERRUPTED
-    depth = answer
-  }
   if (verbose) process.stderr.write('Scanning project...\n')
 
   const hooks = { warn: (message: string) => process.stderr.write(`xraydir: ${message}\n`) }
   const scanOptions = { depth, excludes: args.exclude }
 
   let tree: ProjectTree
+  let output = args.output
   if (target.kind === 'github') {
     const provider = await createGitHubProvider({ ...target, ref: args.ref, depth, token: process.env.GITHUB_TOKEN })
     tree = await scan(provider, scanOptions, hooks)
+    // A GitHub provider always has a ref: the given one, or the default branch it has asked for.
+    output ??= structureTreeName(target.repo, provider.source.kind === 'github' ? provider.source.ref : '')
   } else {
     const root = path.resolve(target.source)
-    const output = args.output === '-' ? undefined : (relativeInside(root, path.resolve(args.output)) ?? undefined)
-    tree = await scan(await createLocalProvider(target.source, { skip: output }), scanOptions, hooks)
+    output ??= structureTreeName(path.basename(root) || 'root')
+    const skip = output === '-' ? undefined : (relativeInside(root, path.resolve(output)) ?? undefined)
+    tree = await scan(await createLocalProvider(target.source, { skip }), scanOptions, hooks)
   }
 
   const markdown = renderMarkdown(tree)
-  if (args.output === '-') {
+  if (output === '-') {
     process.stdout.write(markdown)
   } else {
-    await writeAtomically(args.output, markdown)
+    await writeAtomically(output, markdown)
   }
 
   if (verbose) {
     const counts = countNodes(tree.root)
     process.stderr.write(`✓ ${counts.directories} directories, ${counts.files} files shown\n`)
-    if (args.output !== '-') process.stderr.write(`✓ Output: ${args.output}\n`)
+    if (output !== '-') process.stderr.write(`✓ Output: ${output}\n`)
   }
   return 0
 }

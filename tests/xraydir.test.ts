@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmod, readdir, readFile } from 'node:fs/promises'
+import { chmod, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
@@ -10,8 +10,10 @@ import { createFixture, needsPermissions } from './helpers.js'
 const CLI = fileURLToPath(new URL('../../dist/xraydir.js', import.meta.url))
 const MOCK_GITHUB = fileURLToPath(new URL('./github-mock.js', import.meta.url))
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string }
+/** The file the CLI writes by default for the fixture directory `root`. */
+const defaultOutput = (root: string) => `${path.basename(root)}_structure_tree.md`
 
-/** Runs the built CLI with pipes, so it has no terminal and must not prompt. */
+/** Runs the built CLI with pipes, so it has no terminal. */
 function xraydir(args: string[], cwd: string, env: Record<string, string> = {}) {
   return spawnSync(process.execPath, [CLI, ...args], {
     cwd,
@@ -24,7 +26,7 @@ function xraydir(args: string[], cwd: string, env: Record<string, string> = {}) 
 test('--help lists the options and exits 0', () => {
   const run = xraydir(['--help'], process.cwd())
   assert.equal(run.status, 0)
-  for (const text of ['Usage:', '[source]', '--depth <n>', '--exclude <glob>', '--output <path>', '--ref <name>', '--no-interactive', 'node_modules/']) {
+  for (const text of ['Usage:', '[source]', '--depth <n>', '--exclude <glob>', '--output <path>', '--ref <name>', '_structure_tree.md', 'node_modules/']) {
     assert.ok(run.stdout.includes(text), text)
   }
   assert.equal(run.stderr, '')
@@ -36,21 +38,24 @@ test('--version prints the version of package.json', () => {
   assert.equal(run.stdout, `${version}\n`)
 })
 
-test('without a terminal it does not prompt, uses depth 3, and writes xraydir.md', async (t) => {
-  const root = await createFixture(t, { 'src/index.ts': '', 'README.md': '' })
+test('without arguments it asks nothing, uses depth 3, and writes <root folder>_structure_tree.md', async (t) => {
+  const root = await createFixture(t, { 'src/a/b/c/leaf.ts': '', 'README.md': '' })
   const run = xraydir([], root)
   assert.equal(run.status, 0, run.stderr)
   assert.equal(run.stderr, '')
-  const document = await readFile(path.join(root, 'xraydir.md'), 'utf8')
-  assert.match(document, /- Maximum depth: 3\n/)
-  assert.match(document, /└── README\.md/)
+  const document = await readFile(path.join(root, defaultOutput(root)), 'utf8')
+  // src is at level 1, a at 2, b at 3: b is the last directory whose children are counted.
+  assert.deepEqual(
+    document.split('\n').filter((line) => /[├└]/.test(line)),
+    ['├── src/', '│   └── a/', '│       └── b/ (1 more)', '└── README.md'],
+  )
 })
 
 test('--output - writes the Markdown to stdout and no file', async (t) => {
   const root = await createFixture(t, { 'README.md': '' })
   const run = xraydir(['--output', '-'], root)
   assert.equal(run.status, 0, run.stderr)
-  assert.ok(run.stdout.startsWith('# Project Structure\n'))
+  assert.ok(run.stdout.startsWith('```text\n'))
   assert.deepEqual(await readdir(root), ['README.md'])
 })
 
@@ -58,17 +63,16 @@ test('the output file is not listed when the CLI runs again', async (t) => {
   const root = await createFixture(t, { 'README.md': '' })
   assert.equal(xraydir([], root).status, 0)
   assert.equal(xraydir([], root).status, 0)
-  // The second run rewrites xraydir.md. The old file existed during the scan and must not be in the tree.
-  const document = await readFile(path.join(root, 'xraydir.md'), 'utf8')
+  // The second run rewrites the output file. The old file existed during the scan and must not be in the tree.
+  const document = await readFile(path.join(root, defaultOutput(root)), 'utf8')
   assert.match(document, /└── README\.md/)
-  assert.doesNotMatch(document, /xraydir\.md/)
+  assert.doesNotMatch(document, /structure_tree\.md/)
 })
 
 test('--exclude repeats and --depth=N is accepted', async (t) => {
   const root = await createFixture(t, { 'a.test.ts': '', 'src/b.test.ts': '', 'src/index.ts': '', 'docs/x': '' })
   const run = xraydir(['--exclude', '*.test.ts', '--exclude', 'docs/', '--depth=1', '--output', '-'], root)
   assert.equal(run.status, 0, run.stderr)
-  assert.match(run.stdout, /- Maximum depth: 1\n/)
   assert.deepEqual(
     run.stdout.split('\n').filter((line) => /[├└]/.test(line)),
     ['└── src/ (1 more)'],
@@ -83,6 +87,7 @@ test('invalid arguments exit with code 2 and a message on stderr', async (t) => 
     ['--depth', '1.5'],
     ['--depth'],
     ['--unknown'],
+    ['--no-interactive'],
     ['a', 'b'],
     [path.join(root, 'missing')],
     [path.join(root, 'README.md')],
@@ -108,11 +113,13 @@ test('an output file that cannot be written exits with code 1 and leaves nothing
 })
 
 test('an existing output file is replaced and no temporary file stays', async (t) => {
-  const root = await createFixture(t, { 'README.md': '', 'xraydir.md': 'stale' })
+  const root = await createFixture(t, { 'README.md': '' })
+  const output = path.join(root, defaultOutput(root))
+  await writeFile(output, 'stale')
   const run = xraydir([], root)
   assert.equal(run.status, 0, run.stderr)
-  assert.deepEqual((await readdir(root)).sort(), ['README.md', 'xraydir.md'])
-  assert.doesNotMatch(await readFile(path.join(root, 'xraydir.md'), 'utf8'), /stale/)
+  assert.deepEqual((await readdir(root)).sort(), ['README.md', defaultOutput(root)])
+  assert.doesNotMatch(await readFile(output, 'utf8'), /stale/)
 })
 
 test('warns about a directory it cannot read, and still exits 0', { skip: needsPermissions }, async (t) => {
@@ -149,7 +156,15 @@ test('scans a GitHub URL end to end against mocked API responses, with the token
     NODE_OPTIONS: `--import=${pathToFileURL(MOCK_GITHUB).href}`,
   })
   assert.equal(run.status, 0, run.stderr)
-  assert.match(run.stdout, /- Project: o\/r\n- Type: GitHub repository\n- Ref: main\n/)
   assert.match(run.stdout, /├── src\/ \(2 more\)/)
   assert.deepEqual(await readdir(root), [])
+})
+
+test('a GitHub report is named <repository>_<branch>_structure_tree.md, and a slash in the ref becomes an underscore', async (t) => {
+  const root = await createFixture(t, {})
+  const mock = { GITHUB_TOKEN: 'secret-token', NODE_OPTIONS: `--import=${pathToFileURL(MOCK_GITHUB).href}` }
+  assert.equal(xraydir(['https://github.com/o/r'], root, mock).status, 0)
+  assert.equal(xraydir(['https://github.com/o/r', '--ref', 'release/1.0'], root, mock).status, 0)
+  assert.deepEqual((await readdir(root)).sort(), ['r_main_structure_tree.md', 'r_release_1.0_structure_tree.md'])
+  assert.match(await readFile(path.join(root, 'r_main_structure_tree.md'), 'utf8'), /^```text\no\/r\/\n/)
 })
