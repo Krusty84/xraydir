@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -48,4 +49,14 @@ export function scanLocal(root: string, options: LocalScanOptions = {}, hooks: S
 export async function treeLines(root: string, options: LocalScanOptions = {}, hooks: ScanHooks = {}): Promise<string[]> {
   const tree = await scanLocal(root, options, hooks)
   return renderTree(tree.root).split('\n').slice(1)
+}
+
+/**
+ * Puts a fake `pbcopy` into `dir`: it writes what it reads to the file named in `XRAYDIR_CLIPBOARD`.
+ * With the returned `env`, the CLI copies to that file and never to the real clipboard.
+ */
+export function fakeClipboardIn(dir: string): { env: Record<string, string>; capture: string } {
+  const capture = path.join(dir, 'clipboard')
+  writeFileSync(path.join(dir, 'pbcopy'), '#!/bin/sh\ncat > "$XRAYDIR_CLIPBOARD"\n', { mode: 0o755 })
+  return { env: { PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`, XRAYDIR_CLIPBOARD: capture }, capture }
 }

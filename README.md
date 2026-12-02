@@ -4,7 +4,7 @@ Generate a Markdown directory tree from a local project or a GitHub repository.
 
 ## What Is This?
 
-`xraydir` is a CLI tool. It writes the structure of a project into one Markdown document: a tree of directory and file names in a code block.
+`xraydir` is a CLI tool. It copies the structure of a project to the clipboard as one Markdown document: a tree of directory and file names in a code block. `--save` or `--output` writes the tree to a file.
 
 `xraydir` reads **names and paths only**. It never opens, downloads, or prints file contents. Locally, it opens only `.gitignore`, and only as filter rules.
 
@@ -18,7 +18,7 @@ The source is a local directory or a public GitHub repository. `xraydir` does no
 - Limits the tree depth.
 - Obeys `.gitignore` files, including nested files and `!` rules.
 - Excludes `.git/` and generated folders such as `node_modules/` and `dist/` by default. Accepts more patterns with `--exclude`.
-- Writes to a Markdown file or to stdout.
+- Copies the tree to the clipboard. `--save` or `--output` writes a file, `--output -` writes to stdout.
 - Accepts a branch, a tag, or a commit SHA as `--ref`. Uses `GITHUB_TOKEN` for private repositories.
 
 ## Who is it for?
@@ -52,11 +52,12 @@ The examples use `xraydir` as the command name.
 
 ```sh
 xraydir                                  # current directory
+xraydir --save                            # write the file into the current directory
 xraydir ./my-project                     # local directory
 xraydir https://github.com/user/repo     # GitHub repository
 ```
 
-Without options, `xraydir` asks nothing: it scans the current directory to depth 3 and writes `<folder>_structure_tree.md` into the current directory.
+Without options, `xraydir` asks nothing: it scans the current directory to depth 3 and copies the tree to the clipboard. It writes no file. Linux needs a display server (X11 or Wayland). Where there is no clipboard, `xraydir` prints the tree to stdout and writes a warning to stderr.
 
 ### Options
 
@@ -65,14 +66,15 @@ Without options, `xraydir` asks nothing: it scans the current directory to depth
 | `[source]` | Local path or GitHub URL | `.` |
 | `--depth <n>` | Maximum tree depth. `0` is the root. | `3` |
 | `--exclude <glob>` | Exclude files or directories. Repeat the option to add patterns. | Default exclusions |
-| `--output <path>` | Output file. `-` writes to stdout. | `<name>_structure_tree.md` |
+| `--save` | Write `<name>_structure_tree.md` into the current directory. | Off |
+| `--output <path>` | Write the file to `<path>`. `-` writes to stdout. | None |
 | `--ref <name>` | GitHub branch, tag, or commit | Default branch |
 | `--help` | Show help | |
 | `--version` | Show the version | |
 
 ### Output file name
 
-Without `--output`, the file is written into the current directory. Its name comes from the source:
+With `--save`, the file is written into the current directory. `--save` and `--output` cannot be used together. The name comes from the source:
 
 | Source | File |
 |---|---|
