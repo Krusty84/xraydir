@@ -10,7 +10,7 @@ Generate a Markdown directory tree from a local project or a GitHub repository.
 
 The source is a local directory or a public GitHub repository. `xraydir` does not clone a repository.
 
-<img width="748" height="574" alt="image" src="https://github.com/user-attachments/assets/f17d581b-aeb7-44c8-9bba-cd58c000ee42" />
+<img width="748" height="307" alt="image" src="https://github.com/user-attachments/assets/964ed025-f4e1-4549-99cb-a70cbc91331e" />
 
 ## Features
 
