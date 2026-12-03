@@ -51,11 +51,15 @@ You can also download a package archive from [GitHub Releases](https://github.co
 The examples use `xraydir` as the command name.
 
 ```sh
-xraydir                                  # current directory
-xraydir --save                           # write the file into the current directory
+npx xraydir                                  # current directory
+npx xraydir --save                           # write the file into the current directory
 npx xraydir --depth 5                    # 5 nesting levels for scanning
-xraydir ./my-project                     # local directory
-xraydir https://github.com/user/repo     # GitHub repository
+npx xraydir ./my-project                     # local directory
+npx xraydir https://github.com/user/repo     # GitHub repository
+# for some corporate reasons
+set NODE_USE_ENV_PROXY=1
+set NODE_USE_SYSTEM_CA=1
+npx xraydir https://github.com/user/repo --depth 4
 ```
 
 Without options, `xraydir` asks nothing: it scans the current directory to depth 3 and copies the tree to the clipboard. It writes no file. Linux needs a display server (X11 or Wayland). Where there is no clipboard, `xraydir` prints the tree to stdout and writes a warning to stderr.
