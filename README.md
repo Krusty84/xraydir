@@ -52,7 +52,8 @@ The examples use `xraydir` as the command name.
 
 ```sh
 xraydir                                  # current directory
-xraydir --save                            # write the file into the current directory
+xraydir --save                           # write the file into the current directory
+npx xraydir --depth 5                    # 5 nesting levels for scanning
 xraydir ./my-project                     # local directory
 xraydir https://github.com/user/repo     # GitHub repository
 ```
