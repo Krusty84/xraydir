@@ -26,13 +26,13 @@ The source is a local directory or a public GitHub repository. `xraydir` does no
 For developers who:
 
 - Document the structure of a project.
-- Prepare structural context for a large language model (LLM).
+- Prepare structural context for a LLM.
 - Inspect a repository without cloning it.
 - Show the organization of a project to new team members.
 
 ## How to install
 
-For a published npm release, run it in the target repository (folder) or any of its subdirectories:
+Run it in the target repository (folder) or any of its sub-directories:
 
 ```sh
 npx xraydir
